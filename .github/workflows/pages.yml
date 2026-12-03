@@ -1,0 +1,97 @@
+name: Refresh data and deploy
+
+# Once a day: pull the latest incidents from githubstatus.com and commit data.json.
+# Publishing then follows however GitHub Pages is set up for the repository
+# (Settings -> Pages -> Build and deployment -> Source):
+#
+#   "Deploy from a branch" (main, / root)  GitHub serves the files itself; after a data
+#                                          refresh this workflow asks Pages to rebuild.
+#   "GitHub Actions"                       the deploy job below publishes index.html
+#                                          and data.json.
+#   not enabled yet                        the data is still refreshed; nothing is published.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.pages.outputs.mode }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refresh data from githubstatus.com
+        if: github.event_name != 'push'
+        run: python3 scripts/fetch_data.py
+
+      - name: Commit refreshed data
+        id: commit
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Refresh status data"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check how GitHub Pages is set up
+        id: pages
+        run: |
+          if mode=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null); then
+            [ "$mode" = "workflow" ] || mode=legacy
+          else
+            mode=none
+            echo "::notice::GitHub Pages is not enabled for this repository yet, so nothing was published."
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: Ask Pages to rebuild (branch-based Pages)
+        if: steps.pages.outputs.mode == 'legacy' && steps.commit.outputs.changed == 'true'
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent \
+            || echo "::warning::Could not request a Pages build; the site updates on the next push."
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.pages == 'workflow'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp index.html data.json _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

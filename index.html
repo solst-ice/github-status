@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GitHub Uptime Record</title>
+<meta name="description" content="GitHub incidents, incident hours and per-service uptime since 2010, built from githubstatus.com.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one left-aligned column. Filters first, then four headline figures on the
+   page plane, then two chart cards (trend, per-service grid) and the reading notes. */
+:root {
+  color-scheme: light;
+  --page: #f5f6f8;
+  --surface: #ffffff;
+  --ink: #15181d;
+  --ink-2: #5a626e;
+  --line: #e4e7eb;
+  --axis: #c3c8cf;
+  --ring: rgba(21, 24, 29, 0.10);
+  --wash: rgba(21, 24, 29, 0.06);
+  --focus: #d65805;
+  /* Severity: pale orange, orange, vivid red. Neighbours in the stack are checked for
+     colour-blind separation (worst adjacent pair: delta E 13 deutan, 16 normal vision). */
+  --sev-critical: #d92027;
+  --sev-major: #ee7a12;
+  --sev-minor: #ffbd8a;
+  --sev-none: #98a1ad;
+  /* Uptime bins: same hue, darker = more outage time. */
+  --heat-1: #feece4; --heat-1-ink: #15181d;
+  --heat-2: #fecfbb; --heat-2-ink: #15181d;
+  --heat-3: #fda57e; --heat-3-ink: #15181d;
+  --heat-4: #f77737; --heat-4-ink: #15181d;
+  --heat-5: #bd4c02; --heat-5-ink: #ffffff;
+  --heat-6: #732c02; --heat-6-ink: #ffffff;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0e1013;
+    --surface: #16191e;
+    --ink: #e9ecf0;
+    --ink-2: #a8b0bb;
+    --line: #272c34;
+    --axis: #434a55;
+    --ring: rgba(255, 255, 255, 0.10);
+    --wash: rgba(255, 255, 255, 0.07);
+    --focus: #ff8c57;
+    --sev-critical: #ff5257;
+    --sev-major: #f5a623;
+    --sev-minor: #b0601f;
+    --sev-none: #5d6570;
+    --heat-1: #2e1d16; --heat-1-ink: #e9ecf0;
+    --heat-2: #45281b; --heat-2-ink: #e9ecf0;
+    --heat-3: #68351e; --heat-3-ink: #e9ecf0;
+    --heat-4: #994921; --heat-4-ink: #ffffff;
+    --heat-5: #ee6208; --heat-5-ink: #ffffff;
+    --heat-6: #fda57e; --heat-6-ink: #15181d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0e1013;
+  --surface: #16191e;
+  --ink: #e9ecf0;
+  --ink-2: #a8b0bb;
+  --line: #272c34;
+  --axis: #434a55;
+  --ring: rgba(255, 255, 255, 0.10);
+  --wash: rgba(255, 255, 255, 0.07);
+  --focus: #ff8c57;
+  --sev-critical: #ff5257;
+  --sev-major: #f5a623;
+  --sev-minor: #b0601f;
+  --sev-none: #5d6570;
+  --heat-1: #2e1d16; --heat-1-ink: #e9ecf0;
+  --heat-2: #45281b; --heat-2-ink: #e9ecf0;
+  --heat-3: #68351e; --heat-3-ink: #e9ecf0;
+  --heat-4: #994921; --heat-4-ink: #ffffff;
+  --heat-5: #ee6208; --heat-5-ink: #ffffff;
+  --heat-6: #fda57e; --heat-6-ink: #15181d;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+}
+.wrap {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-block: 40px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+h1, h2, h3, p, figure, dl, dd { margin: 0; }
+h1 { font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+h3 { font-size: 13px; line-height: 1.4; font-weight: 500; color: var(--ink-2); }
+a { color: inherit; text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.masthead { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow {
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.lede { max-width: 64ch; color: var(--ink-2); font-size: 16px; }
+
+/* Filters: one row above everything they scope. */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.filters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--wash); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label {
+  padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  font-size: 14px; color: var(--ink-2); white-space: nowrap;
+}
+.seg label:hover { color: var(--ink); }
+.seg input:checked + label {
+  background: var(--surface); color: var(--ink); font-weight: 500;
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.seg input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.pick select {
+  font: inherit; color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 8px;
+  padding: 6px 10px; max-width: 100%;
+}
+.stamp { margin-left: auto; font: 12px/1.4 var(--mono); color: var(--ink-2); }
+
+/* Headline figures sit on the page plane, divided by hairlines (no cards). */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--axis); }
+.tile { padding: 14px 20px 4px 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile + .tile { padding-left: 20px; border-left: 1px solid var(--line); }
+.tile dt { font-size: 13px; color: var(--ink-2); }
+.tile .value { font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.tile .unit { font-size: 16px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+.tile .delta { font-size: 13px; color: var(--ink-2); min-height: 20px; }
+.tile .delta b { font-weight: 500; color: var(--ink); }
+
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--ring);
+  padding: 20px 20px 16px;
+  display: flex; flex-direction: column; gap: 16px;
+  min-width: 0;
+}
+.card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
+.card-head > div { min-width: 0; }
+.sub { color: var(--ink-2); font-size: 14px; max-width: 70ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ink-2); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.bg-0 { background: var(--sev-critical); } .bg-1 { background: var(--sev-major); }
+.bg-2 { background: var(--sev-minor); } .bg-3 { background: var(--sev-none); }
+
+.panel { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chart { display: block; width: 100%; outline-offset: 4px; border-radius: 4px; touch-action: pan-y; }
+.chart text { font: 11px var(--mono); fill: var(--ink-2); }
+.chart .cap { fill: var(--ink); font-weight: 500; }
+.chart .grid { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .base { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .band { fill: var(--wash); }
+.chart .event { stroke: var(--ink-2); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .event-label { fill: var(--ink); }
+.fill-0 { fill: var(--sev-critical); } .fill-1 { fill: var(--sev-major); }
+.fill-2 { fill: var(--sev-minor); } .fill-3 { fill: var(--sev-none); }
+.chart .partial { opacity: 0.5; }
+.empty { color: var(--ink-2); font-size: 14px; padding: 28px 0; }
+
+details > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); width: fit-content; border-radius: 4px; }
+details > summary:hover { color: var(--ink); }
+.scroll { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; font-size: 13px; }
+.data { margin-top: 10px; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data th, .data td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+.data th { font-weight: 500; color: var(--ink-2); }
+.data th:first-child, .data td:first-child { text-align: left; padding-left: 0; }
+.data .group { text-align: center; border-bottom: 1px solid var(--axis); }
+.data .total { color: var(--ink); font-weight: 500; }
+
+/* Per-service grid: a real table, cells separated by a 2px surface gap. */
+.heat { border-collapse: separate; border-spacing: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; width: 100%; }
+.heat th { font-weight: 400; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.heat thead th { padding: 0 4px 4px; text-align: center; }
+.heat tbody th {
+  position: sticky; left: 0; z-index: 1;
+  background: var(--surface);
+  text-align: left; padding: 0 12px 0 0;
+  font-family: var(--sans); font-size: 13px;
+}
+.heat thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.heat tbody tr.on th { color: var(--ink); font-weight: 600; }
+.heat td {
+  min-width: 52px; height: 30px; padding: 0 6px;
+  text-align: center; border-radius: 3px; font-size: 12px;
+}
+.heat td.none { color: var(--ink-2); }
+.heat td[data-bin]:hover { box-shadow: 0 0 0 2px var(--ink); }
+.h1 { background: var(--heat-1); color: var(--heat-1-ink); } .h2 { background: var(--heat-2); color: var(--heat-2-ink); }
+.h3 { background: var(--heat-3); color: var(--heat-3-ink); } .h4 { background: var(--heat-4); color: var(--heat-4-ink); }
+.h5 { background: var(--heat-5); color: var(--heat-5-ink); } .h6 { background: var(--heat-6); color: var(--heat-6-ink); }
+.scale { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 0; padding: 0; font: 12px var(--mono); color: var(--ink-2); }
+.scale li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.scale .swatch { width: 16px; height: 10px; }
+
+.notes { display: flex; flex-direction: column; gap: 14px; }
+.notes dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 36px; }
+.notes dt { font-weight: 600; margin-bottom: 2px; }
+.notes dd { color: var(--ink-2); max-width: 62ch; }
+.foot { font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 16px; }
+
+.tip {
+  position: fixed; z-index: 20; top: 0; left: 0;
+  pointer-events: none;
+  background: var(--surface); color: var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--ring), 0 8px 24px rgba(0, 0, 0, 0.16);
+  padding: 10px 12px;
+  font-size: 13px;
+  max-width: min(320px, calc(100vw - 16px));
+}
+.tip .when { font-weight: 600; margin-bottom: 6px; }
+.tip .note { color: var(--ink-2); margin-top: 6px; }
+.tip table { font-size: 13px; font-variant-numeric: tabular-nums; }
+.tip th { font-weight: 400; color: var(--ink-2); text-align: right; padding: 1px 0 1px 16px; }
+.tip th:first-child { text-align: left; padding-left: 0; }
+.tip td { text-align: right; padding: 1px 0 1px 16px; font-weight: 600; }
+.tip tr.sum th, .tip tr.sum td { border-top: 1px solid var(--line); padding-top: 4px; }
+.tip .key { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+@media (max-width: 760px) {
+  .wrap { padding-block: 28px 40px; gap: 24px; }
+  h1 { font-size: 26px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile { padding: 12px 12px 8px 0; }
+  .tile + .tile { padding-left: 12px; }
+  .tile:nth-child(3) { padding-left: 0; border-left: 0; }
+  .tile:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .tile .value { font-size: 26px; }
+  .card { padding: 16px 14px 14px; }
+  .notes dl { grid-template-columns: minmax(0, 1fr); }
+  .stamp { margin-left: 0; }
+  .heat tbody th { white-space: normal; max-width: 108px; padding-right: 8px; line-height: 1.25; }
+  .heat td { min-width: 48px; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="masthead">
+    <p class="eyebrow">Unofficial · built from githubstatus.com</p>
+    <h1>GitHub uptime record</h1>
+    <p class="lede">How often GitHub declares an incident, how long incidents stay open, and how much outage time each service has logged, going back to 2010.</p>
+  </header>
+
+  <form class="filters" id="filters" aria-label="Filters">
+    <fieldset>
+      <legend class="sr">Period</legend>
+      <div class="seg">
+        <input type="radio" name="range" id="range-1y" value="1y"><label for="range-1y">12 months</label>
+        <input type="radio" name="range" id="range-5y" value="5y" checked><label for="range-5y">5 years</label>
+        <input type="radio" name="range" id="range-10y" value="10y"><label for="range-10y">10 years</label>
+        <input type="radio" name="range" id="range-all" value="all"><label for="range-all">All time</label>
+      </div>
+    </fieldset>
+    <label class="pick" for="service">Service
+      <select id="service" name="service"><option value="">All of GitHub</option></select>
+    </label>
+    <span class="stamp" id="stamp"></span>
+  </form>
+
+  <dl class="tiles" id="tiles" aria-live="polite">
+    <div class="tile"><dt>Loading status history…</dt><dd class="value">&nbsp;</dd><dd class="delta"></dd></div>
+  </dl>
+
+  <figure class="card" id="trend">
+    <div class="card-head">
+      <div>
+        <h2>Incidents and the hours they stayed open</h2>
+        <p class="sub" id="trend-sub">&nbsp;</p>
+      </div>
+      <ul class="legend" aria-label="Severity">
+        <li><span class="swatch bg-0"></span>Critical</li>
+        <li><span class="swatch bg-1"></span>Major</li>
+        <li><span class="swatch bg-2"></span>Minor</li>
+        <li><span class="swatch bg-3"></span>Unrated</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Incidents declared</h3>
+      <svg class="chart" id="chart-count" tabindex="0" role="img"></svg>
+    </div>
+    <div class="panel">
+      <h3>Hours with an open incident</h3>
+      <svg class="chart" id="chart-hours" tabindex="0" role="img"></svg>
+    </div>
+    <p class="empty" id="trend-empty" hidden></p>
+    <details>
+      <summary>Show these numbers as a table</summary>
+      <div class="scroll"><table class="data" id="trend-table"></table></div>
+    </details>
+  </figure>
+
+  <figure class="card" id="services">
+    <div class="card-head">
+      <div>
+        <h2>Uptime by service</h2>
+        <p class="sub" id="heat-sub">GitHub’s own measure, in percent: a major outage counts in full, a partial outage counts 30%, degraded performance counts as up. An asterisk marks a period still in progress.</p>
+      </div>
+      <ul class="scale" aria-label="Uptime scale">
+        <li><span class="swatch h1"></span>≥ 99.99</li>
+        <li><span class="swatch h2"></span>≥ 99.9</li>
+        <li><span class="swatch h3"></span>≥ 99.5</li>
+        <li><span class="swatch h4"></span>≥ 99</li>
+        <li><span class="swatch h5"></span>≥ 98</li>
+        <li><span class="swatch h6"></span>&lt; 98</li>
+      </ul>
+    </div>
+    <div class="scroll"><table class="heat" id="heat"></table></div>
+  </figure>
+
+  <section class="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">Reading the numbers</h2>
+    <dl>
+      <div>
+        <dt>Incidents declared</dt>
+        <dd>Every incident GitHub posted on its status page, at the severity GitHub gave it. Scheduled maintenance is left out. A four-minute blip and a two-day degradation each count once, and the bar for posting has moved over the years, so counts say as much about reporting as about reliability.</dd>
+      </div>
+      <div>
+        <dt>Hours with an open incident</dt>
+        <dd>Time during which at least one incident was open, from first post to resolution. Overlapping incidents count once, at the highest severity open at that moment. Many incidents touch one feature or a share of users, so this is an upper bound on disruption, not time GitHub was down.</dd>
+      </div>
+      <div>
+        <dt>Uptime by service</dt>
+        <dd>The figure githubstatus.com reports for each service. It only moves when GitHub flags a service as a partial or major outage, so it is the strictest of the three measures. GitHub has recorded it consistently since 2020.</dd>
+      </div>
+      <div>
+        <dt>Limits of the data</dt>
+        <dd id="limits">All of this is self-reported by GitHub. Incidents before 2019 come from GitHub’s earlier status site, and their length is taken from the first and last update. Incidents posted after the fact have no length and add to counts only.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <footer class="foot">
+    <p>Source: <a href="https://www.githubstatus.com/history">githubstatus.com</a> incident history and per-service uptime. <span id="foot-updated"></span> Times are UTC. Not affiliated with GitHub.</p>
+  </footer>
+</main>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const MIN = 60000;
+  const SEVS = ['Critical', 'Major', 'Minor', 'Unrated'];           // stack order, bottom to top
+  const SEV_INDEX = { critical: 0, major: 1, minor: 2, none: 3 };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const HISTORY_START = Date.UTC(2010, 0, 1) / MIN;                 // first incidents: Feb 2010
+  const SERVICE_START = Date.UTC(2020, 0, 1) / MIN;                 // per-service data is consistent from 2020
+  const PARTIAL_WEIGHT = 0.3;                                       // Statuspage's weight for a partial outage
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  // Dated events drawn as a vertical marker on the trend charts.
+  const EVENTS = [{
+    at: Date.UTC(2018, 9, 26) / MIN,                                // deal closed 26 Oct 2018 (announced 4 Jun 2018)
+    label: 'Microsoft acquires GitHub, 26 Oct 2018',
+    short: 'Microsoft, 26 Oct 2018',
+    note: 'Microsoft completed its acquisition of GitHub on 26 Oct 2018.',
+  }];
+
+  const $ = (id) => document.getElementById(id);
+  const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const ym = (year, month) => Date.UTC(year, month, 1) / MIN;       // month may be out of 0..11
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+
+  function el(tag, props, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else node.setAttribute(key, value);
+    }
+    node.append(...children);
+    return node;
+  }
+  function svg(tag, attrs, text) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  const fmtHours = (minutes) => { const h = minutes / 60; return h >= 100 ? nf0.format(h) : nf1.format(h); };
+  const fmtLength = (minutes) => {
+    const m = Math.round(minutes);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  };
+  const fmtDay = (minute) => {
+    const d = new Date(minute * MIN);
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  };
+  const fmtMonth = (minute) => {
+    const d = new Date(minute * MIN);
+    return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  };
+  // Uptime is truncated, never rounded up: 99.996% must not read as 100.
+  const fmtUptime = (share, digits) => {
+    const scale = 10 ** digits;
+    return (Math.floor(share * 100 * scale) / scale).toFixed(digits);
+  };
+
+  let now = 0;            // minute the data was generated
+  let incidents = [];     // maintenance removed, severity index and end minute added
+  let components = [];
+  let outageDays = {};    // service -> [[dayStartMinute, partialSeconds, majorSeconds], ...]
+  let view = null;        // what the charts currently show; used by hover and resize
+  const state = { range: '5y', service: '' };
+
+  /* ---------- time buckets ---------- */
+
+  function rangeSpec(key) {
+    const d = new Date(now * MIN);
+    const y = d.getUTCFullYear(), m = d.getUTCMonth();
+    if (key === '1y') return { start: ym(y, m - 11), unit: 'month', heat: 'month' };
+    if (key === '5y') return { start: ym(y - 4, 0), unit: 'month', heat: 'year' };
+    if (key === '10y') return { start: ym(y - 9, 0), unit: 'quarter', heat: 'year' };
+    return { start: HISTORY_START, unit: 'quarter', heat: 'year' };
+  }
+
+  function makeBuckets(start, end, unit) {
+    const step = { month: 1, quarter: 3, year: 12 }[unit];
+    const d = new Date(start * MIN);
+    let y = d.getUTCFullYear(), m = Math.floor(d.getUTCMonth() / step) * step;
+    const out = [];
+    while (ym(y, m) < end) {
+      const s = ym(y, m), e = ym(y, m + step);
+      const year = new Date(s * MIN).getUTCFullYear(), month = new Date(s * MIN).getUTCMonth();
+      const label = unit === 'month' ? `${MONTHS[month]} ${year}`
+        : unit === 'quarter' ? `Q${month / 3 + 1} ${year}` : `${year}`;
+      out.push({ s, e, year, month, unit, label, partial: e > end });
+      m += step;
+    }
+    return out;
+  }
+
+  /* ---------- aggregation ---------- */
+
+  // Per bucket: incidents started (by severity) and minutes with an incident open,
+  // each minute attributed once, to the highest severity open at that moment.
+  function aggregate(list, buckets) {
+    const n = buckets.length;
+    const count = buckets.map(() => [0, 0, 0, 0]);
+    const minutes = buckets.map(() => [0, 0, 0, 0]);
+    const lo = buckets[0].s, hi = Math.min(buckets[n - 1].e, now);
+    const find = (t) => {
+      let a = 0, b = n - 1;
+      while (a < b) { const mid = (a + b + 1) >> 1; if (buckets[mid].s <= t) a = mid; else b = mid - 1; }
+      return a;
+    };
+    const events = [];
+    for (const inc of list) {
+      if (inc.start >= lo && inc.start < hi) count[find(inc.start)][inc.sev]++;
+      const s = Math.max(inc.start, lo), e = Math.min(inc.end, hi);
+      if (e > s) events.push([s, 1, inc.sev], [e, -1, inc.sev]);
+    }
+    events.sort((a, b) => a[0] - b[0]);
+    const open = [0, 0, 0, 0];
+    let prev = null;
+    for (const [t, delta, sev] of events) {
+      if (prev !== null && t > prev) {
+        const top = open.findIndex((v) => v > 0);
+        if (top >= 0) {
+          let i = find(prev), a = prev;
+          while (a < t) { const b = Math.min(t, buckets[i].e); minutes[i][top] += b - a; a = b; i++; }
+        }
+      }
+      open[sev] += delta;
+      prev = t;
+    }
+    return { count, minutes };
+  }
+
+  function summarize(list, start, end) {
+    const agg = aggregate(list, [{ s: start, e: end }]);
+    const lengths = list
+      .filter((i) => i.start >= start && i.start < end && i.minutes > 0)
+      .map((i) => i.minutes)
+      .sort((a, b) => a - b);
+    const mid = lengths.length >> 1;
+    const open = sum(agg.minutes[0]);
+    return {
+      count: sum(agg.count[0]),
+      open,
+      clear: 1 - open / (end - start),
+      median: !lengths.length ? null : lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2,
+    };
+  }
+
+  /* ---------- headline figures ---------- */
+
+  function renderTiles(list, start, canCompare) {
+    const cur = summarize(list, start, now);
+    const span = now - start;
+    const prev = canCompare ? summarize(list, start - span, start) : null;
+    const prevLabel = prev ? `${fmtMonth(start - span)} to ${fmtMonth(start - 1)}` : '';
+
+    const change = (a, b) => {
+      if (!prev || b == null || a == null || b === 0) return null;
+      const pct = (a - b) / b * 100;
+      if (Math.abs(pct) < 0.5) return { arrow: '', text: 'No change' };
+      return { arrow: pct > 0 ? '▲' : '▼', text: `${nf0.format(Math.abs(pct))}%` };
+    };
+    const points = (a, b) => {
+      if (!prev) return null;
+      const diff = (a - b) * 100;
+      if (Math.abs(diff) < 0.05) return { arrow: '', text: 'No change' };
+      return { arrow: diff > 0 ? '▲' : '▼', text: `${nf1.format(Math.abs(diff))} pts` };
+    };
+    const tiles = [
+      ['Incidents declared', nf0.format(cur.count), '', change(cur.count, prev && prev.count)],
+      ['Hours with an open incident', fmtHours(cur.open), 'h', change(cur.open, prev && prev.open)],
+      ['Time with no open incident', fmtUptime(cur.clear, 1), '%', points(cur.clear, prev && prev.clear)],
+      ['Median incident length', cur.median == null ? '–' : fmtLength(cur.median), '', change(cur.median, prev && prev.median)],
+    ];
+    $('tiles').replaceChildren(...tiles.map(([label, value, unit, delta]) => {
+      const dd = el('dd', { class: 'value', text: value });
+      if (unit) dd.append(el('span', { class: 'unit', text: unit }));
+      const note = el('dd', { class: 'delta' });
+      if (delta) {
+        note.append(el('b', { text: `${delta.arrow} ${delta.text}`.trim() }), ' vs prior period');
+        note.title = `Compared with ${prevLabel}`;
+      }
+      return el('div', { class: 'tile' }, el('dt', { text: label }), dd, note);
+    }));
+  }
+
+  /* ---------- stacked columns ---------- */
+
+  function niceScale(max, wholeNumbers) {
+    if (max <= 0) return { top: 1, ticks: [0, 1], labels: ['0', '1'] };
+    const raw = max / 4;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    let step = [1, 2, 5, 10].map((k) => k * pow).find((s) => s >= raw);
+    step = wholeNumbers ? Math.max(1, Math.round(step)) : Math.max(0.1, step);
+    const top = Math.ceil(max / step) * step;
+    const ticks = [];
+    for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v * 1000) / 1000);
+    const format = step < 1 ? nf1.format : nf0.format;
+    return { top, ticks, labels: ticks.map((t) => format(t)) };
+  }
+  // Room for the widest y-axis label (11px mono is about 6.7px per character).
+  const gutter = (scale) => 10 + Math.max(...scale.labels.map((t) => t.length)) * 6.7;
+
+  function axisLabels(buckets, band, width, left) {
+    const out = [];
+    const unit = buckets[0].unit;
+    if (unit === 'month' && buckets.length <= 14) {
+      const every = band < 26 ? 2 : 1;
+      buckets.forEach((b, i) => {
+        if (i % every) return;
+        out.push({ x: left + (i + 0.5) * band, anchor: 'middle', text: MONTHS[b.month], sub: (i === 0 || b.month === 0) ? String(b.year) : '' });
+      });
+      return out;
+    }
+    const perYear = unit === 'month' ? 12 : 4;
+    const every = Math.max(1, Math.ceil(36 / (band * perYear)));
+    buckets.forEach((b, i) => {
+      const yearStart = b.month === 0;
+      const lead = i === 0 && !yearStart && (12 - b.month) / (12 / perYear) >= 4;
+      if (!(yearStart || lead)) return;
+      if (yearStart && b.year % every) return;
+      const x = left + i * band;
+      if (x + 30 > width) return;
+      out.push({ x, anchor: 'start', text: String(b.year), tick: true });
+    });
+    return out;
+  }
+
+  function drawStack(node, buckets, values, opts) {
+    const width = Math.max(node.parentNode.clientWidth, 240);
+    const twoLine = buckets[0].unit === 'month' && buckets.length <= 14;
+    const top = 24, bottom = twoLine ? 36 : 24;
+    const plot = width < 520 ? 150 : 180;
+    const height = top + plot + bottom;
+    const totals = values.map(sum);
+    const scale = niceScale(Math.max(...totals), opts.whole);
+    const tickText = scale.labels;
+    const left = opts.left;
+    const right = 4;
+    const band = (width - left - right) / buckets.length;
+    const bar = band >= 5 ? Math.min(24, band - 2) : Math.max(1, band - 1);
+    const gap = bar >= 5 ? 2 : 1;
+    const y0 = top + plot;
+    const sy = plot / scale.top;
+
+    node.replaceChildren();
+    node.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    node.setAttribute('width', width);
+    node.setAttribute('height', height);
+    node.setAttribute('aria-label', opts.describe(totals));
+
+    scale.ticks.forEach((t, i) => {
+      const y = Math.round(y0 - t * sy) + 0.5;
+      node.append(svg('line', { class: t === 0 ? 'base' : 'grid', x1: left, x2: width - right, y1: y, y2: y }));
+      node.append(svg('text', { x: left - 8, y: y + 3.5, 'text-anchor': 'end' }, tickText[i]));
+    });
+
+    const hover = svg('rect', { class: 'band', x: 0, y: top - 6, width: band, height: plot + 6, visibility: 'hidden' });
+    node.append(hover);
+
+    buckets.forEach((b, i) => {
+      const x = left + i * band + (band - bar) / 2;
+      const group = svg('g', b.partial ? { class: 'partial' } : {});
+      const segs = values[i].map((v, k) => ({ k, h: v * sy })).filter((s) => s.h > 0);
+      let y = y0;
+      segs.forEach((s, idx) => {
+        const last = idx === segs.length - 1;
+        const edge = y - s.h;
+        const drawTop = last ? Math.min(edge, y - 1) : Math.min(edge + gap, y - 1);
+        const h = y - drawTop;
+        if (last) {
+          const r = Math.min(4, bar / 2, h);
+          group.append(svg('path', {
+            class: `fill-${s.k}`,
+            d: `M${x},${y}V${drawTop + r}Q${x},${drawTop} ${x + r},${drawTop}H${x + bar - r}Q${x + bar},${drawTop} ${x + bar},${drawTop + r}V${y}Z`,
+          }));
+        } else {
+          group.append(svg('rect', { class: `fill-${s.k}`, x, y: drawTop, width: bar, height: h }));
+        }
+        y = edge;
+      });
+      node.append(group);
+    });
+
+    // Event markers sit at their exact date inside the column that contains them.
+    const peak = totals.indexOf(Math.max(...totals));
+    const peakX = left + (peak + 0.5) * band;
+    for (const event of EVENTS) {
+      const i = buckets.findIndex((b) => event.at >= b.s && event.at < b.e);
+      if (i < 0) continue;
+      const b = buckets[i];
+      const x = Math.round(left + (i + (event.at - b.s) / (b.e - b.s)) * band) + 0.5;
+      node.append(svg('line', { class: 'event', x1: x, x2: x, y1: top - 4, y2: y0 }));
+      // Label on whichever side has room, away from the peak label; shorter text on narrow charts.
+      for (const text of [event.label, event.short]) {
+        const w = text.length * 6.7;
+        const fitsRight = x + 6 + w <= width - right, fitsLeft = x - 6 - w >= left;
+        if (!fitsRight && !fitsLeft) continue;
+        const toRight = fitsRight && !(fitsLeft && peakX > x && peakX < x + 6 + w + 30);
+        node.append(svg('text', { class: 'event-label', x: toRight ? x + 6 : x - 6, y: top - 8, 'text-anchor': toRight ? 'start' : 'end' }, text));
+        break;
+      }
+    }
+
+    // One direct label, on the tallest column; the axis, tooltip and table carry the rest.
+    if (totals[peak] > 0) {
+      const cx = left + (peak + 0.5) * band;
+      const anchor = cx < left + 24 ? 'start' : cx > width - 28 ? 'end' : 'middle';
+      const tx = anchor === 'start' ? cx - bar / 2 : anchor === 'end' ? cx + bar / 2 : cx;
+      node.append(svg('text', { class: 'cap', x: tx, y: y0 - totals[peak] * sy - 6, 'text-anchor': anchor }, opts.format(totals[peak])));
+    }
+
+    for (const label of axisLabels(buckets, band, width, left)) {
+      if (label.tick) node.append(svg('line', { class: 'base', x1: Math.round(label.x) + 0.5, x2: Math.round(label.x) + 0.5, y1: y0, y2: y0 + 5 }));
+      const tx = label.anchor === 'start' ? label.x + 4 : label.x;
+      node.append(svg('text', { x: tx, y: y0 + 16, 'text-anchor': label.anchor }, label.text));
+      if (label.sub) node.append(svg('text', { x: tx, y: y0 + 29, 'text-anchor': label.anchor }, label.sub));
+    }
+
+    return { node, hover, left, band, top, plot };
+  }
+
+  /* ---------- hover, focus and tooltip ---------- */
+
+  const tip = $('tip');
+  let hovered = null;
+
+  function placeTip(x, y) {
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let left = x + 14;
+    if (left + w > window.innerWidth - 8) left = x - 14 - w;
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    const topPx = Math.max(8, Math.min(y - h / 2, window.innerHeight - h - 8));
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(topPx)}px)`;
+  }
+  function hideTip() {
+    tip.hidden = true;
+    hovered = null;
+    if (view) for (const chart of view.charts) chart.hover.setAttribute('visibility', 'hidden');
+  }
+
+  function showBucket(i, x, y) {
+    if (!view) return;
+    hovered = i;
+    for (const chart of view.charts) {
+      chart.hover.setAttribute('x', chart.left + i * chart.band);
+      chart.hover.setAttribute('visibility', 'visible');
+    }
+    const b = view.buckets[i];
+    const rows = el('tbody');
+    SEVS.forEach((name, k) => {
+      const c = view.agg.count[i][k], m = view.agg.minutes[i][k];
+      if (!c && !m) return;
+      rows.append(el('tr', null,
+        el('th', null, el('span', { class: `key bg-${k}` }), name),
+        el('td', { text: nf0.format(c) }),
+        el('td', { text: fmtHours(m) })));
+    });
+    rows.append(el('tr', { class: 'sum' },
+      el('th', { text: 'Total' }),
+      el('td', { text: nf0.format(sum(view.agg.count[i])) }),
+      el('td', { text: fmtHours(sum(view.agg.minutes[i])) })));
+    tip.replaceChildren(
+      el('div', { class: 'when', text: b.label }),
+      el('table', null,
+        el('thead', null, el('tr', null, el('th'), el('th', { text: 'Incidents' }), el('th', { text: 'Hours open' }))),
+        rows));
+    if (b.partial) tip.append(el('div', { class: 'note', text: `In progress: data to ${fmtDay(now)}` }));
+    for (const event of EVENTS) {
+      if (event.at >= b.s && event.at < b.e) tip.append(el('div', { class: 'note', text: event.note }));
+    }
+    placeTip(x, y);
+  }
+
+  function wireChart(node) {
+    const indexAt = (event) => {
+      const chart = view && view.charts.find((c) => c.node === node);
+      if (!chart) return null;
+      const x = event.clientX - node.getBoundingClientRect().left;
+      const i = Math.floor((x - chart.left) / chart.band);
+      return i >= 0 && i < view.buckets.length ? i : null;
+    };
+    node.addEventListener('pointermove', (event) => {
+      const i = indexAt(event);
+      if (i == null) hideTip(); else showBucket(i, event.clientX, event.clientY);
+    });
+    node.addEventListener('pointerdown', (event) => {
+      const i = indexAt(event);
+      if (i != null) showBucket(i, event.clientX, event.clientY);
+    });
+    node.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') hideTip(); });
+    node.addEventListener('blur', hideTip);
+    node.addEventListener('keydown', (event) => {
+      if (!view) return;
+      if (event.key === 'Escape') { hideTip(); return; }
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const n = view.buckets.length;
+      const next = hovered == null ? n - 1 : Math.max(0, Math.min(n - 1, hovered + (event.key === 'ArrowRight' ? 1 : -1)));
+      const chart = view.charts.find((c) => c.node === node);
+      const box = node.getBoundingClientRect();
+      showBucket(next, box.left + chart.left + (next + 0.5) * chart.band, box.top + chart.top + chart.plot / 2);
+    });
+  }
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('.chart, .heat td')) hideTip();
+  });
+  window.addEventListener('scroll', hideTip, { passive: true });
+
+  /* ---------- trend figure ---------- */
+
+  function renderTrend(list, buckets, note) {
+    const agg = aggregate(list, buckets);
+    const any = sum(agg.count.map(sum)) + sum(agg.minutes.map(sum)) > 0;
+    const first = buckets[0], last = buckets[buckets.length - 1];
+    const who = state.service ? `incidents GitHub tagged with ${state.service}` : 'all of GitHub';
+    $('trend-sub').textContent =
+      `By ${first.unit}, ${first.label} to ${last.label}, ${who}. ` +
+      (last.partial ? `The last column is still in progress. ` : '') + note;
+
+    $('trend-empty').hidden = any;
+    $('trend-empty').textContent = any ? '' : `GitHub tagged no incidents with ${state.service} in this period.`;
+    for (const id of ['chart-count', 'chart-hours']) $(id).parentNode.hidden = !any;
+
+    const hours = agg.minutes.map((row) => row.map((v) => v / 60));
+    const span = `${first.label} to ${last.label}`;
+    const peakOf = (totals) => buckets[totals.indexOf(Math.max(...totals))].label;
+    const marked = EVENTS.filter((e) => e.at >= first.s && e.at < last.e).map((e) => ` A marker shows: ${e.note}`).join('');
+    const left = Math.max(
+      gutter(niceScale(Math.max(...agg.count.map(sum)), true)),
+      gutter(niceScale(Math.max(...hours.map(sum)), false)));
+    view = { buckets, agg, charts: [] };
+    if (any) {
+      view.charts = [
+        drawStack($('chart-count'), buckets, agg.count, {
+          left,
+          whole: true,
+          format: (v) => nf0.format(v),
+          describe: (t) => `Stacked columns: incidents declared per ${first.unit}, ${span}. ${nf0.format(sum(t))} in total, peaking at ${nf0.format(Math.max(...t))} in ${peakOf(t)}. Use the arrow keys to read each column.${marked}`,
+        }),
+        drawStack($('chart-hours'), buckets, hours, {
+          left,
+          whole: false,
+          format: (v) => `${fmtHours(v * 60)} h`,
+          describe: (t) => `Stacked columns: hours with an open incident per ${first.unit}, ${span}. ${fmtHours(sum(t) * 60)} hours in total, peaking at ${fmtHours(Math.max(...t) * 60)} in ${peakOf(t)}. Use the arrow keys to read each column.${marked}`,
+        }),
+      ];
+    }
+
+    // Table twin of both charts.
+    const head = el('thead', null,
+      el('tr', null, el('th'), el('th', { class: 'group', colspan: 5, text: 'Incidents declared' }), el('th', { class: 'group', colspan: 5, text: 'Hours with an open incident' })),
+      el('tr', null, el('th', { text: first.unit[0].toUpperCase() + first.unit.slice(1) }),
+        ...[...SEVS, 'Total', ...SEVS, 'Total'].map((name) => el('th', { text: name }))));
+    const body = el('tbody');
+    buckets.slice().reverse().forEach((b) => {
+      const i = buckets.indexOf(b);
+      body.append(el('tr', null,
+        el('td', { text: b.label + (b.partial ? ' (in progress)' : '') }),
+        ...agg.count[i].map((v) => el('td', { text: nf0.format(v) })),
+        el('td', { class: 'total', text: nf0.format(sum(agg.count[i])) }),
+        ...agg.minutes[i].map((v) => el('td', { text: fmtHours(v) })),
+        el('td', { class: 'total', text: fmtHours(sum(agg.minutes[i])) })));
+    });
+    $('trend-table').replaceChildren(head, body);
+  }
+
+  /* ---------- per-service uptime grid ---------- */
+
+  function renderHeat(spec) {
+    const start = Math.max(spec.start, SERVICE_START);
+    const buckets = makeBuckets(start, now, spec.heat);
+    const short = (b) => b.unit === 'year' ? b.label
+      : b.unit === 'quarter' ? `Q${b.month / 3 + 1} ’${String(b.year).slice(2)}`
+      : `${MONTHS[b.month]} ’${String(b.year).slice(2)}`;
+    const head = el('thead', null, el('tr', null, el('th', null, el('span', { class: 'sr', text: 'Service' })),
+      ...buckets.map((b) => el('th', { scope: 'col', text: short(b) + (b.partial ? '*' : '') }))));
+    const body = el('tbody');
+    for (const comp of components) {
+      const since = comp.since ? Date.parse(comp.since) / MIN : SERVICE_START;
+      const row = el('tr', comp.name === state.service ? { class: 'on' } : null, el('th', { scope: 'row', text: comp.name }));
+      for (const b of buckets) {
+        const lo = Math.max(b.s, since), hi = Math.min(b.e, now);
+        if (hi <= lo) { row.append(el('td', { class: 'none', text: '–', 'aria-label': 'Not tracked yet' })); continue; }
+        let partial = 0, major = 0;
+        for (const [day, p, m] of outageDays[comp.name] || []) {
+          if (day >= lo && day < hi) { partial += p; major += m; }
+        }
+        const share = 1 - (major + PARTIAL_WEIGHT * partial) / ((hi - lo) * 60);
+        const pct = share * 100;
+        const bin = pct >= 99.99 ? 1 : pct >= 99.9 ? 2 : pct >= 99.5 ? 3 : pct >= 99 ? 4 : pct >= 98 ? 5 : 6;
+        const text = partial + major === 0 ? '100' : fmtUptime(share, 2);
+        const cell = el('td', {
+          class: `h${bin}`, 'data-bin': bin, text,
+          'aria-label': `${comp.name}, ${b.label}: ${text}% uptime, ${fmtHours(major / 60)} hours major outage, ${fmtHours(partial / 60)} hours partial outage`,
+        });
+        cell.addEventListener('pointerenter', (event) => showCell(event, comp.name, b, share, partial, major, lo));
+        cell.addEventListener('pointerdown', (event) => showCell(event, comp.name, b, share, partial, major, lo));
+        cell.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') hideTip(); });
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    $('heat').replaceChildren(head, body);
+    const scroller = $('heat').parentNode;      // on narrow screens, start at the latest periods
+    scroller.scrollLeft = scroller.scrollWidth;
+  }
+
+  function showCell(event, name, bucket, share, partial, major, from) {
+    const rows = el('tbody', null,
+      el('tr', null, el('th', { text: 'Uptime' }), el('td', { text: `${partial + major === 0 ? '100' : fmtUptime(share, 3)}%` })),
+      el('tr', null, el('th', { text: 'Major outage' }), el('td', { text: `${fmtHours(major / 60)} h` })),
+      el('tr', null, el('th', { text: 'Partial outage' }), el('td', { text: `${fmtHours(partial / 60)} h` })));
+    tip.replaceChildren(el('div', { class: 'when', text: `${name} · ${bucket.label}` }), el('table', null, rows));
+    if (from > bucket.s) tip.append(el('div', { class: 'note', text: `Tracked from ${fmtDay(from)}` }));
+    else if (bucket.partial) tip.append(el('div', { class: 'note', text: `In progress: data to ${fmtDay(now)}` }));
+    const box = event.currentTarget.getBoundingClientRect();
+    placeTip(box.right - 6, box.top + box.height / 2);
+  }
+
+  /* ---------- wiring ---------- */
+
+  function render() {
+    hideTip();
+    const spec = rangeSpec(state.range);
+    const clamp = state.service !== '' && spec.start < SERVICE_START;
+    const start = clamp ? SERVICE_START : spec.start;
+    const floor = state.service ? SERVICE_START : HISTORY_START;
+    const list = state.service ? incidents.filter((i) => i.services.includes(state.service)) : incidents;
+    const canCompare = state.range !== 'all' && start - (now - start) >= floor;
+    renderTiles(list, start, canCompare);
+    renderTrend(list, makeBuckets(start, now, spec.unit), clamp ? 'Service tags are only consistent from 2020.' : '');
+    renderHeat(spec);
+  }
+
+  function init(data) {
+    now = Date.parse(data.generated_at) / MIN;
+    components = data.components;
+    incidents = data.incidents
+      .filter((i) => i.impact !== 'maintenance')
+      .map((i) => ({
+        ...i,
+        sev: SEV_INDEX[i.impact] ?? 3,
+        end: i.start + (i.minutes == null ? Math.max(now - i.start, 0) : i.minutes),
+      }));
+    for (const [name, days] of Object.entries(data.uptime)) {
+      outageDays[name] = Object.entries(days).map(([day, [p, m]]) => [Date.parse(day) / MIN, p, m]);
+    }
+    const select = $('service');
+    for (const comp of components) select.append(el('option', { value: comp.name, text: comp.name }));
+
+    const stamp = new Date(now * MIN);
+    const hhmm = `${String(stamp.getUTCHours()).padStart(2, '0')}:${String(stamp.getUTCMinutes()).padStart(2, '0')}`;
+    $('stamp').textContent = `Data to ${fmtDay(now)}, ${hhmm} UTC`;
+    $('foot-updated').textContent = `Refreshed ${fmtDay(now)}.`;
+    const recent = incidents.filter((i) => i.start >= SERVICE_START);
+    const untagged = recent.filter((i) => !i.services.length).length;
+    $('limits').append(` Service tags are only as complete as GitHub makes them: ${nf0.format(untagged / recent.length * 100)}% of incidents since 2020 name no service, so they appear under “All of GitHub” only.`);
+
+    $('filters').addEventListener('change', () => {
+      state.range = document.querySelector('input[name="range"]:checked').value;
+      state.service = select.value;
+      render();
+    });
+    $('filters').addEventListener('submit', (event) => event.preventDefault());
+    wireChart($('chart-count'));
+    wireChart($('chart-hours'));
+
+    let lastWidth = 0, frame = 0;
+    new ResizeObserver(() => {
+      const width = $('trend').clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(render);
+    }).observe($('trend'));
+    state.range = document.querySelector('input[name="range"]:checked').value;
+    state.service = select.value;
+    render();
+  }
+
+  fetch('data.json')
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then(init)
+    .catch((error) => {
+      $('tiles').replaceChildren(el('div', { class: 'tile' },
+        el('dt', { text: 'Could not load data.json' }),
+        el('dd', { class: 'delta', text: `${error.message}. Open this page through a web server (for example “python3 -m http.server”), not as a local file.` })));
+    });
+})();
+</script>
+</body>
+</html>
