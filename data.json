@@ -1,5 +1,5 @@
 {
-"generated_at":"2026-12-13T19:54:04Z",
+"generated_at":"2026-12-14T22:29:11Z",
 "source":"https://www.githubstatus.com",
 "components":[
 {"name":"Git Operations","since":null},
@@ -2001,6 +2001,6 @@
 {"id":"b88q5hs9vljn","name":"Incident with Multiple GitHub Services","impact":"none","start":29948640,"minutes":0,"services":[]},
 {"id":"07jlls0lbzmr","name":"Disruption with some GitHub services","impact":"critical","start":29948716,"minutes":16,"services":["Issues","Pull Requests","Actions"]},
 {"id":"t1q0vzcsl87y","name":"Incident with Copilot","impact":"minor","start":29948761,"minutes":59,"services":["Copilot"]},
-{"id":"3frb6d8ttxj6","name":"Incident with Webhooks","impact":"minor","start":29953153,"minutes":null,"services":["Webhooks"]}
+{"id":"3frb6d8ttxj6","name":"Incident with Webhooks","impact":"minor","start":29953153,"minutes":107,"services":["Webhooks"]}
 ]
 }
