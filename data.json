@@ -1,5 +1,5 @@
 {
-"generated_at":"2026-12-30T12:47:43Z",
+"generated_at":"2026-12-31T13:02:51Z",
 "source":"https://www.githubstatus.com",
 "components":[
 {"name":"Git Operations","since":null},
@@ -2006,6 +2006,7 @@
 {"id":"0vblkkm11jp4","name":"Incident with GitHub Services","impact":"none","start":29958720,"minutes":0,"services":[]},
 {"id":"clgx3d626whl","name":"Incident with GitHub services","impact":"none","start":29960430,"minutes":0,"services":[]},
 {"id":"m2td10j57zfm","name":"Missing Code Scanning/Quality runs on some PRs","impact":"critical","start":29965950,"minutes":13,"services":[]},
-{"id":"2cybvqg9d47d","name":"Delays in Actions runner group updates","impact":"minor","start":29977213,"minutes":null,"services":["Actions"]}
+{"id":"2cybvqg9d47d","name":"Delays in Actions runner group updates","impact":"minor","start":29977213,"minutes":248,"services":["Actions"]},
+{"id":"7tc25rmr251l","name":"Run start delays for Actions runners","impact":"minor","start":29977685,"minutes":254,"services":["Actions"]}
 ]
 }
